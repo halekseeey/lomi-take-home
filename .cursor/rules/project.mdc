@@ -10,3 +10,4 @@ alwaysApply: true
 - Keep changes small. After each change run `pnpm turbo typecheck lint test` and fix failures before saying you are done.
 - Do not invent fields, endpoints or statuses that are not in PLAN.md.
 - Tests: Vitest. Integration tests use Postgres and Redis from docker compose, database `lomi_test`.
+- Always respond in English, even if I write in another language. Code comments, commit messages and docs are in English too.
