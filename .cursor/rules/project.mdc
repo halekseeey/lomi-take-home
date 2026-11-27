@@ -1,0 +1,12 @@
+---
+description: Project rules for the Lomi take-home
+alwaysApply: true
+---
+- docs/PLAN.md is the source of truth for architecture, schema, endpoints and decisions. Read the relevant section before writing code. If a change would contradict it, stop and ask me.
+- TypeScript strict, ESM, Node 24, pnpm 10.34.9 workspaces + Turborepo.
+- Postgres is the system of record. Redis job payloads contain only { versionId }. Never keep user-visible state in Redis.
+- packages/core stays pure: no Prisma, Redis, fs or network imports.
+- Add a dependency only with a one-line reason. Prefer the platform and libraries already in the repo.
+- Keep changes small. After each change run `pnpm turbo typecheck lint test` and fix failures before saying you are done.
+- Do not invent fields, endpoints or statuses that are not in PLAN.md.
+- Tests: Vitest. Integration tests use Postgres and Redis from docker compose, database `lomi_test`.
