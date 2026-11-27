@@ -28,7 +28,7 @@ services:
       retries: 10
 
   # One-shot: apply migrations, then seed version 1 of the fixture documents. Both steps are
-  # idempotent. Placeholder until step 7 builds images: it installs from a clean copy of the
+  # idempotent, so every "docker compose up" can run it. It installs from a clean copy of the
   # repo so the host node_modules are never touched.
   migrate:
     image: node:24

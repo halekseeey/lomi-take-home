@@ -21,9 +21,11 @@ catalog:
   react-dom: ^19.3.1
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0
+  # Schemas for the format checks and DTOs in packages/core, shared by api and web.
+  zod: ^4.6.7
 
 # pnpm 10 blocks dependency build scripts by default. Allow only these.
-# prisma, @prisma/client and @prisma/engines are needed for step 2 (db package).
+# prisma, @prisma/client and @prisma/engines fetch the Prisma engines on install (packages/db).
 onlyBuiltDependencies:
   - esbuild
   - prisma

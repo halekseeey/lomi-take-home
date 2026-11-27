@@ -1,1 +1,1 @@
-export {};
+export { parsePdf } from "./pdf.js";

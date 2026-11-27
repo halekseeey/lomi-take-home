@@ -12,6 +12,12 @@
       "default": "./dist/index.js"
     }
   },
+  "imports": {
+    "#src/*": {
+      "development": "./src/*",
+      "default": "./dist/*"
+    }
+  },
   "files": [
     "dist"
   ],

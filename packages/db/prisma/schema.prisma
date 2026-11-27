@@ -1,5 +1,5 @@
 // Source of truth: docs/PLAN.md, section "Data model".
-// Relations (with onDelete: Restrict) are the only addition to the plan's models.
+// Every relation uses onDelete: Restrict, so history is never deleted by a cascade.
 
 generator client {
   provider = "prisma-client"

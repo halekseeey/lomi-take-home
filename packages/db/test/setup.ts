@@ -1,8 +1,8 @@
 import { afterAll, beforeEach } from "vitest";
-import { prisma } from "../src/client.js";
+import { prisma } from "#src/client.js";
 
-// Empty every table before each test. Table names are read from the catalog so new models
-// are covered automatically; Prisma's own migration table is kept.
+// Empty every table before each test. Table names are read from the catalog so models added to
+// the schema are covered without editing this file; Prisma's own migration table is kept.
 beforeEach(async () => {
   const tables = await prisma.$queryRaw<{ tablename: string }[]>`
     SELECT tablename FROM pg_tables

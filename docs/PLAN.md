@@ -30,7 +30,7 @@ The graders will actively try these, so each one needs a test or a manual check:
 
 ## Repo layout
 
-Three deployable apps and four libraries. The rule: **apps do IO and wiring, packages hold logic**, and the riskiest logic (evidence check, carry-over) lives in a pure package with no database or network, so it is fast to test.
+Three deployable apps, four libraries and one dev-only helper package. The rule: **apps do IO and wiring, packages hold logic**, and the riskiest logic (evidence check, carry-over) lives in a pure package with no database or network, so it is fast to test.
 
 ```text
 lomi-take-home/
@@ -40,12 +40,15 @@ lomi-take-home/
     web/           Vite + React + TanStack Query review UI.
   packages/
     core/          Pure TS: field config, normalisation, evidence check, carry-over diff, zod DTOs. No IO.
+                   Field config is a typed module; a test keeps it equal to fixtures/expected-fields.json.
     db/            Prisma schema, migrations, client export, idempotent seed script.
     extraction/    PDF text parsing (unpdf) + LLM client (real Anthropic/OpenAI + fake provider for tests).
     queue/         Queue name, job payload type, enqueueExtraction() helper. Shared by api and worker.
+    test-utils/    Dev-only: repoRoot/repoPath for tests and scripts; later shared test DB and Redis helpers.
+                   A devDependency only. ESLint forbids importing it from any src/ file.
     tsconfig/      Shared tsconfig bases.
     eslint-config/ Shared ESLint flat config.
-  fixtures/        Copied unchanged from the assignment.
+  fixtures/        Copied unchanged from the assignment. Read only by tests, scripts and the seed; never imported by production code.
   docs/PLAN.md     This file.
   docker-compose.yml
   turbo.json
@@ -58,6 +61,7 @@ Why this split:
 - `api` and `worker` are separate processes so a slow LLM never blocks HTTP, and so a worker can be killed alone in the restart test.
 - `core` has zero dependencies on Prisma or Redis. The two behaviours graders test hardest are unit-testable in milliseconds against the real fixture text.
 - `queue` exists so the job name and payload shape are defined once. Without it, api and worker drift.
+- `test-utils` keeps test plumbing (repo paths, later the test database and Redis setup) in one place without it leaking into images: no `src/` imports it, so api and worker images need neither it nor `fixtures/`.
 - `extraction` hides the provider behind one interface `extract(text, fields) => { prompt, raw, items }`. A `FakeLlm` makes integration tests deterministic and free.
 - Vite over Next.js: the UI is a client-only review tool talking to a separate API. Next.js adds a server layer we would not use. In a real Lomi project we would follow the house Next.js convention.
 
@@ -159,6 +163,7 @@ Key choices:
 - **`reviewState` is a denormalised cache**, written in the same transaction as the `Review` insert, so `/progress` is one `GROUP BY`.
 - **PDF bytes in Postgres** (`bytea`). Files are tiny and it removes a volume from the consistency story. At 10k documents, move to S3/GCS and keep the key in the row.
 - **Parsed text stored per version.** Evidence checks and highlighting for v1 still work after v2 exists, and a re-extraction never re-parses into different text.
+- **Foreign keys use `onDelete: Restrict`.** Versions, attempts, values and reviews are history; nothing disappears through a cascade. Each model also gets the Prisma relation fields for its foreign key (`document.versions`, `version.extractionAttempts`, `version.values`, `value.reviews`; `attempts` is taken by the counter column).
 
 ## Extraction pipeline: Redis vs Postgres
 
@@ -308,6 +313,21 @@ Five required, four added because the UI and the graders need them. All request 
 | `GET /documents/:id/versions/:n/text` *(added)* | parsed text of version N | Source pane and highlighting. |
 | `POST /documents/:id/retry` *(added)* | re-queue a `failed` latest version | 409 unless `failed`. |
 
+Response shapes (`packages/core/src/dto.ts`; timestamps are ISO 8601 strings):
+
+- **Version summary:** `{ id, version, status, attempts, lastError, fileName, createdAt }`.
+- **Upload, new version, retry:** `{ documentId, versionId, version, status }`.
+- **`GET /documents/:id`:** `{ id, type, title, version, values }`. `version` is a version summary plus `comparedToVersion` (number or null).
+  - Each value is `{ id, field, fieldType, value, effectiveValue, evidence, gapReason, carry, reviewState, review, previous }`.
+  - `review` is the value's latest review or null.
+  - `previous` is `{ id, value, effectiveValue, review }` for the same field in the compared version, or null.
+- **Review:** `{ id, action, correctedValue, note, carriedFromReviewId, createdAt }`.
+- **`POST /values/:id/review`:** `{ valueId, reviewState, review }`.
+- **`GET /documents`:** `{ documents: [{ id, type, title, latestVersion, progress }] }`. `progress` is null until a version is extracted.
+- **`GET /documents/:id/versions`:** `{ versions: [summary] }`.
+- **`GET /documents/:id/versions/:n/text`:** `{ version, text }`. `text` is null until the version is parsed.
+- **Every 4xx/5xx:** `{ error }`.
+
 A gap can be reviewed too: approve means "confirmed missing", correct means "I found it", with the value typed in.
 
 ### UI
@@ -348,10 +368,10 @@ Two pages, polling with TanStack Query.
 
 Every step leaves a runnable, committed state. After step 8 there is a complete backend that passes every grader check; the UI and README are what remain.
 
-- [ ] **0. Setup.** Create the empty repo, copy `fixtures/` in, add `docs/PLAN.md` and `.cursor/rules/project.mdc`. Commit.
-- [ ] **1. Monorepo skeleton.** pnpm workspaces, Turborepo, shared tsconfig and ESLint, empty packages, `docker-compose.yml` with Postgres 16 + Redis 7 + healthchecks. `pnpm turbo build lint test` passes on empty code.
-- [ ] **2. Database.** Prisma schema, first migration, idempotent seed from `fixtures/documents.json` (v1 only), `migrate` one-shot service in compose.
-- [ ] **3. Core logic + tests.** `normalize`, `validateItem`, `diffAgainstPrevious`, field config from `expected-fields.json`, zod DTOs. Unit tests on real fixture text, including the 2-changed-fields test. This is the most important test file.
+- [x] **0. Setup.** Create the empty repo, copy `fixtures/` in, add `docs/PLAN.md` and `.cursor/rules/project.mdc`. Commit.
+- [x] **1. Monorepo skeleton.** pnpm workspaces, Turborepo, shared tsconfig and ESLint, empty packages, `docker-compose.yml` with Postgres 16 + Redis 7 + healthchecks. `pnpm turbo build lint test` passes on empty code.
+- [x] **2. Database.** Prisma schema, first migration, idempotent seed from `fixtures/documents.json` (v1 only), `migrate` one-shot service in compose.
+- [x] **3. Core logic + tests.** `normalize`, `validateItem`, `diffAgainstPrevious`, typed field config (test-checked against `expected-fields.json`), zod DTOs. Unit tests on real fixture text, including the 2-changed-fields test. This is the most important test file.
 - [ ] **4. Extraction package.** PDF text with `unpdf`, prompt builder, Anthropic client with a tool schema, `FakeLlm`. One manual run on each fixture; read the raw responses.
 - [ ] **5. Queue + worker.** Claim, heartbeat, fenced commit, failure path, reconciler. Integration tests against real Postgres + Redis.
 - [ ] **6. API.** Fastify routes, multipart upload, review transaction, progress, retry, versions, text. Integration tests.

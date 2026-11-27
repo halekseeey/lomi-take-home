@@ -12,6 +12,13 @@
       "default": "./dist/index.js"
     }
   },
+  "imports": {
+    "#src/*": {
+      "development": "./src/*",
+      "default": "./dist/*"
+    },
+    "#scripts/*": "./scripts/*"
+  },
   "files": [
     "dist"
   ],
@@ -19,14 +26,20 @@
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "vitest run"
+    "test": "vitest run",
+    "fixtures:text": "tsx --conditions=development scripts/write-fixture-text.ts"
   },
   "devDependencies": {
     "@lomi/eslint-config": "workspace:*",
+    "@lomi/test-utils": "workspace:*",
     "@lomi/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
+    "tsx": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "unpdf": "^2.2.3"
   }
 }

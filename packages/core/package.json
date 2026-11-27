@@ -12,6 +12,12 @@
       "default": "./dist/index.js"
     }
   },
+  "imports": {
+    "#src/*": {
+      "development": "./src/*",
+      "default": "./dist/*"
+    }
+  },
   "files": [
     "dist"
   ],
@@ -23,10 +29,14 @@
   },
   "devDependencies": {
     "@lomi/eslint-config": "workspace:*",
+    "@lomi/test-utils": "workspace:*",
     "@lomi/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "zod": "catalog:"
   }
 }

@@ -8,7 +8,9 @@ alwaysApply: true
 - packages/core stays pure: no Prisma, Redis, fs or network imports.
 - Add a dependency only with a one-line reason. Prefer the platform and libraries already in the repo.
 - Keep changes small. After each change run `pnpm turbo typecheck lint test` and fix failures before saying you are done.
+- When a build-plan step is finished, tick its checkbox (`[x]`) in docs/PLAN.md "Build plan" in the same change.
 - Do not invent fields, endpoints or statuses that are not in PLAN.md.
 - Tests: Vitest. Integration tests use Postgres and Redis from docker compose, database `lomi_test`.
 - Always respond in English, even if I write in another language. Code comments, commit messages and docs are in English too.
 - Never open, read or print .env or any file with secrets. Use .env.example to learn variable names.
+- Never run git commit, git push or git reset. I review and commit myself.

@@ -1,10 +1,9 @@
-import { resolve } from "node:path";
+import { repoPath } from "@lomi/test-utils";
 import { describe, expect, it } from "vitest";
-import { prisma } from "../src/client.js";
-import { REPO_ROOT } from "../src/load-env.js";
-import { countTables, seed } from "../src/seed.js";
+import { prisma } from "#src/client.js";
+import { countTables, seed } from "#src/seed.js";
 
-const fixturesDir = resolve(process.env.FIXTURES_DIR ?? resolve(REPO_ROOT, "fixtures"));
+const fixturesDir = repoPath("fixtures");
 
 describe("seed", () => {
   it("seeds exactly 3 documents with a queued version 1 each, and is idempotent", async () => {

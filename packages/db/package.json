@@ -12,6 +12,13 @@
       "default": "./dist/index.js"
     }
   },
+  "imports": {
+    "#src/*": {
+      "development": "./src/*",
+      "default": "./dist/*"
+    },
+    "#test/*": "./test/*"
+  },
   "files": [
     "dist"
   ],
@@ -22,10 +29,11 @@
     "test": "vitest run",
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
-    "db:seed": "tsx src/seed.ts"
+    "db:seed": "tsx --conditions=development src/seed.ts"
   },
   "devDependencies": {
     "@lomi/eslint-config": "workspace:*",
+    "@lomi/test-utils": "workspace:*",
     "@lomi/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",

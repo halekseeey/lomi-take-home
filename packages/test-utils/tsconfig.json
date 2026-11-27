@@ -1,0 +1,7 @@
+{
+  "extends": "@lomi/tsconfig/node.json",
+  "include": [
+    "src",
+    "test"
+  ]
+}

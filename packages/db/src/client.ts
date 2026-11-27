@@ -1,5 +1,5 @@
 import { PrismaPg } from "@prisma/adapter-pg";
-import { PrismaClient } from "./generated/client.js";
+import { PrismaClient } from "#src/generated/client.js";
 
 /** Prisma 7 requires a driver adapter; this wires the node-postgres one. */
 export function createPrismaClient(connectionString: string): PrismaClient {

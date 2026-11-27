@@ -1,0 +1,23 @@
+---
+description: Code style for TypeScript files: imports and comments
+globs: **/*.ts,**/*.tsx
+alwaysApply: false
+---
+## Imports
+- Cross-package imports use the package name only (@lomi/core, @lomi/db, ...), never a path into another package.
+- Relative imports are allowed only within the same folder (`./x.js`): no `../`, no `./sub/x.js`. Everything else inside a package goes through Node subpath imports ("imports" in package.json): `#src/*` in every package, `#scripts/*` and `#test/*` where those folders are imported. Never tsconfig "paths": tsc does not rewrite them, so the built JS would break.
+- `#src/*` is conditional: `{ "development": "./src/*", "default": "./dist/*" }`. The built dist resolves to dist under plain Node; typecheck (`customConditions` in @lomi/tsconfig/node.json), vitest (enables "development" by default) and tsx (always run as `tsx --conditions=development`) resolve to source. `#scripts/*` and `#test/*` map straight to their folders because they are never built. apps/web is bundled by Vite, so its `#src/*` maps straight to `./src/*`.
+- Config files loaded by third-party tools (prisma.config.ts, vitest.config.ts) do not get the "development" condition, so they must not import `#src/*`. prisma.config.ts resolves the repo-root .env itself; vitest.config.ts may import `#test/*`.
+- `@lomi/eslint-config` enforces these rules (`importPathPatterns`). A package that sets its own `no-restricted-imports` must spread `importPathPatterns` into it, because flat config replaces rule options instead of merging them.
+- Production code never imports from fixtures/. Tests and scripts reach repo files only through `repoPath()` from `@lomi/test-utils`, called directly (never wrapped in `resolve()`). `FIXTURES_DIR` is read only by the seed script inside Docker; tests use `repoPath("fixtures")`.
+- `@lomi/test-utils` is dev-only: a devDependency, imported from tests and scripts, never from any src/ file (ESLint enforces this). Exception: packages/db/src/load-env.ts keeps its own repo root because it is production code.
+
+## Comments
+- English, full sentences, plain words. No emoji, no ASCII banners or decorative separators.
+- Explain why, not what: the constraint, the invariant, the failure the code guards against, or the reason for a non-obvious choice. A comment that repeats the code gets deleted.
+- Every exported function, type and constant in packages/* gets a short TSDoc block (1-3 lines): what it returns or guarantees and any precondition. No @param lines that only restate the type.
+- Concurrency, idempotency and recovery code (claim, lease, fencing, reconciler, transactions) gets a comment naming the failure scenario it handles.
+- No commented-out code, no notes about AI, chats or prompts, and no words that age badly ("new", "now", "updated", "for now").
+- TODO only as `TODO(scope): what and why`, and only for items listed in the README "What I cut" section.
+- A comment that no longer matches the code is a bug: fix or delete it in the same change.
+- Reference PLAN.md by section name only where the code follows a decision recorded there.

@@ -2,8 +2,8 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { DocumentType } from "./generated/client.js";
-import type { PrismaClient } from "./generated/client.js";
+import { DocumentType } from "#src/generated/client.js";
+import type { PrismaClient } from "#src/generated/client.js";
 import { REPO_ROOT, loadRootEnv } from "./load-env.js";
 
 interface ManifestVersion {
@@ -18,6 +18,7 @@ interface ManifestDocument {
   versions: ManifestVersion[];
 }
 
+/** Row count of every table, printed after seeding and asserted by the seed tests. */
 export interface TableCounts {
   documents: number;
   documentVersions: number;
@@ -49,7 +50,7 @@ function parseManifest(raw: unknown): ManifestDocument[] {
 
 /**
  * Idempotent seed. For every manifest document: upsert the Document by its manifest id and
- * create version 1 only if it is missing. Later versions in the manifest are deliberately
+ * create version 1 only if it is missing. Versions above 1 in the manifest are deliberately
  * not seeded (they exist to exercise re-extraction). Jobs are not enqueued here; the worker's
  * reconciler picks up `queued` versions.
  */
@@ -89,6 +90,7 @@ export async function seed(client: PrismaClient, fixturesDir: string): Promise<v
   }
 }
 
+/** Counts rows in all five tables in parallel. */
 export async function countTables(client: PrismaClient): Promise<TableCounts> {
   const [documents, documentVersions, extractionAttempts, extractedValues, reviews] =
     await Promise.all([

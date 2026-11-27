@@ -1,6 +1,6 @@
-import { loadRootEnv } from "../src/load-env.js";
+import { loadRepoEnv } from "@lomi/test-utils";
 
-loadRootEnv();
+loadRepoEnv();
 
 /** Connection string of the throwaway test database (never the dev database). */
 export const TEST_DATABASE_URL: string =
