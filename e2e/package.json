@@ -1,0 +1,22 @@
+{
+  "name": "@lomi/e2e",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "End-to-end chaos tests against the real docker compose stack, with the fake LLM.",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test:e2e": "vitest run"
+  },
+  "devDependencies": {
+    "@lomi/core": "workspace:*",
+    "@lomi/eslint-config": "workspace:*",
+    "@lomi/test-utils": "workspace:*",
+    "@lomi/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

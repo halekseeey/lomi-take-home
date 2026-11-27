@@ -1,0 +1,40 @@
+# Override for the end-to-end tests (e2e/). Run it as its own project so it never collides with a
+# dev stack:
+#   docker compose -p lomi-e2e -f docker-compose.yml -f e2e/docker-compose.e2e.yml up --build -d
+#
+# Relative paths in an override resolve from the directory of the first file (the repo root),
+# not from e2e/. This file defines no paths, so the build contexts of the base file still apply.
+#
+# Own host ports and image names, no host ports for Postgres and Redis, and no .env: the stack
+# needs no secrets, because the worker answers with the fake LLM.
+services:
+  postgres:
+    ports: !reset []
+
+  redis:
+    ports: !reset []
+
+  migrate:
+    image: lomi-e2e-migrate
+
+  api:
+    image: lomi-e2e-api
+    env_file: !reset []
+    environment:
+      WEB_ORIGIN: http://localhost:18080
+    ports: !override
+      - "13000:3000"
+
+  worker:
+    image: lomi-e2e-worker
+    env_file: !reset []
+    environment:
+      # The retry test starts the worker once with E2E_LLM_PROVIDER=anthropic and an invalid key.
+      LLM_PROVIDER: ${E2E_LLM_PROVIDER:-fake}
+      LLM_MODEL: claude-sonnet-5-5
+      ANTHROPIC_API_KEY: ${E2E_ANTHROPIC_API_KEY:-}
+
+  web:
+    image: lomi-e2e-web
+    ports: !override
+      - "18080:80"

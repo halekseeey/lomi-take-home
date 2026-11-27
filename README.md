@@ -60,3 +60,19 @@ pnpm turbo build lint typecheck test
 ```
 
 Integration tests run against the Postgres and Redis from docker compose (database `lomi_test`) and use a fake LLM, so they make no API calls.
+## End-to-end checks
+
+```sh
+pnpm test:e2e
+```
+
+This needs Docker and no Anthropic key. It starts its own compose project, `lomi-e2e` (`docker-compose.yml` plus `e2e/docker-compose.e2e.yml`), with the API on port 13000 and the web app on 18080, and no host ports for Postgres and Redis, so it does not collide with a running dev stack. The worker uses `LLM_PROVIDER=fake`, which answers every field with a gap after a fixed 10 second delay, so there is time to break things mid-extraction. The stack is built from scratch and removed with its volumes when the run ends. It prints a progress line for every phase and wait, and the worker logs when a test fails. It is not part of `pnpm turbo test`, and a run takes a few minutes.
+
+It covers:
+
+- An upload returns in under 1 second with status `queued`.
+- A worker killed mid-extraction and started again: the version ends `extracted` with `attempts = 2`.
+- Two versions of one document uploaded back to back (one extracting, one queued), then `FLUSHALL`, a killed worker and `docker compose restart`: the queue is rebuilt from Postgres. Both versions end `extracted` (the first with `attempts = 2`, the second with 1) and nothing stays `queued` or `extracting`.
+- The same file uploaded twice returns the same version.
+- No `(versionId, field)` pair appears twice in `ExtractedValue`.
+- Retry: a worker with an invalid Anthropic key fails a version after 3 attempts; with the fake worker back, `POST /documents/:id/retry` ends in `extracted` as attempt 4.

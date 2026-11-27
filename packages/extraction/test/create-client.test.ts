@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AnthropicLlm, FakeLlm, createLlmClient } from "#src/index.js";
+import { AnthropicLlm, FAKE_LLM_DELAY_MS, FakeLlm, createLlmClient } from "#src/index.js";
 
 // Placeholder values only; constructing the SDK client makes no request.
 const anthropicEnv = { LLM_PROVIDER: "anthropic", LLM_MODEL: "claude-test", ANTHROPIC_API_KEY: "sk-test" };
@@ -10,7 +10,9 @@ describe("createLlmClient", () => {
   });
 
   it('returns FakeLlm for LLM_PROVIDER "fake", without needing a key or model', () => {
-    expect(createLlmClient({ LLM_PROVIDER: "fake" })).toBeInstanceOf(FakeLlm);
+    const llm = createLlmClient({ LLM_PROVIDER: "fake" });
+    expect(llm).toBeInstanceOf(FakeLlm);
+    expect((llm as FakeLlm).delayMs).toBe(FAKE_LLM_DELAY_MS);
   });
 
   it.each(["LLM_MODEL", "ANTHROPIC_API_KEY"])("rejects the anthropic provider without %s", (name) => {

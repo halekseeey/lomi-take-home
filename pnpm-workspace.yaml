@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - packages/*
+  - e2e
 
 # Shared dependency versions. Packages reference them as "catalog:".
 catalog:

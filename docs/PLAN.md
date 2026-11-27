@@ -30,7 +30,7 @@ The graders will actively try these, so each one needs a test or a manual check:
 
 ## Repo layout
 
-Three deployable apps, four libraries and one dev-only helper package. The rule: **apps do IO and wiring, packages hold logic**, and the riskiest logic (evidence check, carry-over) lives in a pure package with no database or network, so it is fast to test.
+Three deployable apps, four libraries, one dev-only helper package and one end-to-end test package. The rule: **apps do IO and wiring, packages hold logic**, and the riskiest logic (evidence check, carry-over) lives in a pure package with no database or network, so it is fast to test.
 
 ```text
 lomi-take-home/
@@ -48,6 +48,8 @@ lomi-take-home/
                    A devDependency only. ESLint forbids importing it from any src/ file.
     tsconfig/      Shared tsconfig bases.
     eslint-config/ Shared ESLint flat config.
+  e2e/             @lomi/e2e: chaos tests against the real compose stack with the fake LLM. Run with `pnpm test:e2e`, not part of `test`.
+                   Holds docker-compose.e2e.yml, the override that gives the stack project lomi-e2e, its own ports and the fake LLM.
   fixtures/        Copied unchanged from the assignment. Read only by tests, scripts and the seed; never imported by production code.
   docs/PLAN.md     This file.
   docker-compose.yml
@@ -74,6 +76,7 @@ Why this split:
 | `typecheck` | `^build`, `db:generate` | `tsc --noEmit`; `db` needs its own generated client |
 | `lint` | none | ESLint per package |
 | `test` | `^build`, `db:generate` | Vitest; unit in `core`, integration in `db`, `worker` and `api` (Postgres `lomi_test`) |
+| `test:e2e` | `^build` | `cache: false`; only in `e2e/`, never part of `test`. Needs Docker; builds and starts its own compose project |
 | `dev` | `^build` | `persistent: true`, `cache: false` |
 
 ## Data model
@@ -398,7 +401,7 @@ Every step leaves a runnable, committed state. After step 8 there is a complete 
 - [x] **5. Queue + worker.** Claim, heartbeat, fenced commit, failure path, reconciler. Integration tests against real Postgres + Redis.
 - [x] **6. API.** Fastify routes, multipart upload, review transaction, progress, retry, versions, text. Integration tests.
 - [x] **7. Compose end to end.** Dockerfiles for api, worker, web; `docker compose up` from clean starts, migrates, seeds, extracts.
-- [ ] **8. Chaos checks.** Run the manual checklist below; fix what breaks.
+- [x] **8. Chaos checks.** Run the manual checklist below; fix what breaks.
 - [ ] **9. Review UI.** List page, detail page, review actions, version switcher, highlight.
 - [ ] **10. README.** Written from this plan: how to run, layout, schema, Redis/Postgres consistency, decisions, cuts, 10k documents.
 

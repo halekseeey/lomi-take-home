@@ -16,4 +16,4 @@ export {
   type AnthropicRequestOptions,
 } from "./anthropic.js";
 export { FAKE_MODEL, FAKE_NOT_CONFIGURED, FakeLlm, type FakeLlmOptions, type FakeOutput } from "./fake.js";
-export { createLlmClient, type LlmEnv } from "./create-client.js";
+export { FAKE_LLM_DELAY_MS, createLlmClient, type LlmEnv } from "./create-client.js";
