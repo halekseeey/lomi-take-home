@@ -1,0 +1,10 @@
+**/node_modules
+**/dist
+**/.turbo
+.pnpm-store
+.env
+.git
+**/coverage
+# Rebuilt by db:generate inside the image.
+packages/db/src/generated
+.cursor

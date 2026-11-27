@@ -28,32 +28,91 @@ services:
       retries: 10
 
   # One-shot: apply migrations, then seed version 1 of the fixture documents. Both steps are
-  # idempotent, so every "docker compose up" can run it. It installs from a clean copy of the
-  # repo so the host node_modules are never touched.
+  # idempotent, so every "docker compose up" can run it.
   migrate:
-    image: node:24
+    image: lomi-migrate
+    build:
+      context: .
+      dockerfile: packages/db/Dockerfile
     depends_on:
       postgres:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
-      FIXTURES_DIR: /app/fixtures
-    volumes:
-      - .:/src:ro
     restart: "no"
-    command:
-      - sh
-      - -c
-      - |
-        set -e
-        mkdir /app
-        tar -C /src --exclude=node_modules --exclude=.git --exclude=.pnpm-store --exclude=.turbo --exclude=dist --exclude=.env -cf - . | tar -C /app -xf -
-        cd /app
-        corepack enable
-        pnpm install --frozen-lockfile --filter @lomi/db...
-        pnpm --filter @lomi/db db:generate
-        pnpm --filter @lomi/db db:migrate:deploy
-        pnpm --filter @lomi/db db:seed
+
+  # The environment block wins over env_file, so the localhost URLs in .env (used by the
+  # pnpm dev scripts) are replaced by the service names here.
+  api:
+    image: lomi-api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
+      REDIS_URL: redis://redis:6379
+      WEB_ORIGIN: http://localhost:8080
+      PORT: "3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  worker:
+    image: lomi-worker
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
+      REDIS_URL: redis://redis:6379
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+    # An LLM call times out after 45 s; this lets the active jobs finish before SIGKILL.
+    stop_grace_period: 60s
+
+  web:
+    image: lomi-web
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      API_UPSTREAM: http://api:3000
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
 volumes:
   postgres-data:

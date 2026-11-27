@@ -397,7 +397,7 @@ Every step leaves a runnable, committed state. After step 8 there is a complete 
 - [x] **4. Extraction package.** PDF text with `unpdf`, prompt builder, Anthropic client with a structured-output JSON schema, `FakeLlm`. One manual run on each fixture; read the raw responses.
 - [x] **5. Queue + worker.** Claim, heartbeat, fenced commit, failure path, reconciler. Integration tests against real Postgres + Redis.
 - [x] **6. API.** Fastify routes, multipart upload, review transaction, progress, retry, versions, text. Integration tests.
-- [ ] **7. Compose end to end.** Dockerfiles for api, worker, web; `docker compose up` from clean starts, migrates, seeds, extracts.
+- [x] **7. Compose end to end.** Dockerfiles for api, worker, web; `docker compose up` from clean starts, migrates, seeds, extracts.
 - [ ] **8. Chaos checks.** Run the manual checklist below; fix what breaks.
 - [ ] **9. Review UI.** List page, detail page, review actions, version switcher, highlight.
 - [ ] **10. README.** Written from this plan: how to run, layout, schema, Redis/Postgres consistency, decisions, cuts, 10k documents.
