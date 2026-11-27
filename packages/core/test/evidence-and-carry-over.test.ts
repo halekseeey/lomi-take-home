@@ -118,6 +118,26 @@ describe("validateItem: evidence", () => {
     expect(validateItem(item("term_months", "24", quote), "number", lease).kind).toBe("value");
   });
 
+  // Whitespace is collapsed, never removed: a missing word boundary is a different quote.
+  it("turns a quote that drops a space into a gap", () => {
+    const withSpace = 'Residential LP ("Landlord") and Dana Okafor ("Tenant").';
+    expect(validateItem(item("tenant_name", "Dana Okafor", withSpace), "string", lease).kind).toBe("value");
+    expect(
+      validateItem(item("tenant_name", "Dana Okafor", withSpace.replace(") and", ")and")), "string", lease),
+    ).toEqual({ kind: "gap", reason: "quoted evidence does not appear in the document text" });
+  });
+
+  it("accepts Unicode spaces where the document has a space, and stores a plain space", () => {
+    for (const space of ["\u00A0", "\u202F", " \u2009 "]) {
+      const quote = `Residential LP ("Landlord")${space}and Dana Okafor ("Tenant").`;
+      expect(validateItem(item("tenant_name", "Dana Okafor", quote), "string", lease)).toEqual({
+        kind: "value",
+        value: "Dana Okafor",
+        evidence: 'Residential LP ("Landlord") and Dana Okafor ("Tenant").',
+      });
+    }
+  });
+
   it("turns a fabricated quote into a gap", () => {
     expect(validateItem(item("total_amount", "5230.29", "Amount Paid: $5,230.29"), "money", invoiceV1)).toEqual({
       kind: "gap",

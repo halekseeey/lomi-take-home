@@ -27,7 +27,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "fixtures:text": "tsx --conditions=development scripts/write-fixture-text.ts"
+    "fixtures:text": "tsx --conditions=development scripts/write-fixture-text.ts",
+    "try": "tsx --conditions=development scripts/try.ts"
   },
   "devDependencies": {
     "@lomi/eslint-config": "workspace:*",
@@ -40,6 +41,9 @@
     "vitest": "catalog:"
   },
   "dependencies": {
-    "unpdf": "^2.2.3"
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@lomi/core": "workspace:*",
+    "unpdf": "^2.2.3",
+    "zod": "catalog:"
   }
 }

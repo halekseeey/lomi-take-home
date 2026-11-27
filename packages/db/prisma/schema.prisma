@@ -81,16 +81,18 @@ model DocumentVersion {
 
 model ExtractionAttempt {
   // debuggability: prompt + raw LLM response per run
-  id          String         @id @default(cuid())
-  versionId   String
-  attempt     Int
-  model       String
-  prompt      String
-  rawResponse Json?
-  outcome     AttemptOutcome @default(running)
-  error       String?
-  startedAt   DateTime       @default(now())
-  finishedAt  DateTime?
+  id            String         @id @default(cuid())
+  versionId     String
+  attempt       Int
+  model         String
+  promptVersion String // PROMPT_VERSION of @lomi/extraction
+  systemPrompt  String // rules, answer format instructions and field list
+  prompt        String // user message: only the document text inside <document> tags
+  rawResponse   Json?
+  outcome       AttemptOutcome @default(running)
+  error         String?
+  startedAt     DateTime       @default(now())
+  finishedAt    DateTime?
 
   version DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
 
@@ -103,7 +105,7 @@ model ExtractedValue {
   field           String // "total_amount"
   fieldType       String // "money" | "date" | ...
   value           String? // normalised LLM output; null = gap
-  evidence        String? // verbatim quote, already validated
+  evidence        String? // normalize(LLM quote); a validated substring of normalize(parsedText)
   gapReason       String?
   carry           CarryKind // relation to the previous version
   previousValueId String? // same field in comparedToVersion
