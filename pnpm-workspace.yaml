@@ -1,0 +1,31 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Shared dependency versions. Packages reference them as "catalog:".
+catalog:
+  # typescript-eslint 8 supports TypeScript <6.1, so stay on 6.0.x.
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+  turbo: ^2.11.13
+  tsx: ^4.23.15
+  "@types/node": ^24.19.4
+  eslint: ^10.15.0
+  "@eslint/js": ^10.0.1
+  typescript-eslint: ^8.74.0
+  globals: ^17.14.0
+  eslint-plugin-react-hooks: ^7.1.1
+  vite: ^8.4.0
+  "@vitejs/plugin-react": ^6.3.0
+  react: ^19.3.1
+  react-dom: ^19.3.1
+  "@types/react": ^19.3.3
+  "@types/react-dom": ^19.3.0
+
+# pnpm 10 blocks dependency build scripts by default. Allow only these.
+# prisma, @prisma/client and @prisma/engines are needed for step 2 (db package).
+onlyBuiltDependencies:
+  - esbuild
+  - prisma
+  - "@prisma/client"
+  - "@prisma/engines"
