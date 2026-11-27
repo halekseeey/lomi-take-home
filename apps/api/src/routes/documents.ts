@@ -11,6 +11,7 @@ import {
   versionTextSchema,
   type ExtractedValueDto,
 } from "@lomi/core";
+import { Prisma } from "@lomi/db";
 import type { FastifyInstance } from "fastify";
 import type { ApiContext } from "#src/deps.js";
 import { conflict, notFound } from "#src/errors.js";
@@ -25,7 +26,7 @@ import {
 import { enqueueAfterCommit } from "#src/redis.js";
 import { sendJson } from "#src/reply.js";
 
-/** Read endpoints of PLAN.md "API and UI", and the retry of a failed version. */
+/** Read endpoints of PLAN.md "API and UI", the retry of a failed version and the delete of a document. */
 export function registerDocumentRoutes(app: FastifyInstance, ctx: ApiContext): void {
   const { prisma } = ctx;
 
@@ -172,6 +173,40 @@ export function registerDocumentRoutes(app: FastifyInstance, ctx: ApiContext): v
 
     await enqueueAfterCommit(ctx, row.id, request.log);
     return sendJson(reply, versionAcceptedSchema, { documentId: id, versionId: row.id, version: row.version, status: row.status }, 202);
+  });
+
+  app.delete("/documents/:id", async (request, reply) => {
+    const { id } = idParamsSchema.parse(request.params);
+    try {
+      await prisma.$transaction(async (tx) => {
+        // Locking the version rows first closes two races: a worker claim waits for this
+        // transaction and then matches nothing (the version is gone), and the status check below
+        // cannot go stale before the delete.
+        const versions = await tx.$queryRaw<{ status: string }[]>`
+          SELECT status::text AS status FROM "DocumentVersion" WHERE "documentId" = ${id} FOR UPDATE`;
+        const exists = await tx.document.findUnique({ where: { id }, select: { id: true } });
+        if (!exists) throw notFound(`Document ${id} does not exist.`);
+        if (versions.some((v) => v.status === "queued" || v.status === "extracting")) {
+          throw conflict("This document is being extracted. Wait until extraction finishes, then delete it.");
+        }
+
+        // Foreign keys are onDelete: Restrict, so children go first: reviews, attempts and
+        // values (which reference versions), then versions, then the document.
+        const ofDocument = { documentId: id };
+        await tx.review.deleteMany({ where: { value: { version: ofDocument } } });
+        await tx.extractionAttempt.deleteMany({ where: { version: ofDocument } });
+        await tx.extractedValue.deleteMany({ where: { version: ofDocument } });
+        await tx.documentVersion.deleteMany({ where: ofDocument });
+        await tx.document.delete({ where: { id } });
+      });
+    } catch (error) {
+      // A version uploaded while this ran makes the final delete violate its foreign key.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+        throw conflict("A new version was uploaded while deleting. Try again.");
+      }
+      throw error;
+    }
+    return reply.status(204).send();
   });
 }
 

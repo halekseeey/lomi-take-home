@@ -1,7 +1,7 @@
-import { idParamsSchema, reviewRequestSchema, reviewResponseSchema } from "@lomi/core";
+import { correctionError, fieldTypeSchema, idParamsSchema, reviewRequestSchema, reviewResponseSchema, sameValue } from "@lomi/core";
 import type { FastifyInstance } from "fastify";
 import type { ApiContext } from "#src/deps.js";
-import { conflict, notFound } from "#src/errors.js";
+import { badRequest, conflict, notFound } from "#src/errors.js";
 import { toReviewDto } from "#src/queries.js";
 import { sendJson } from "#src/reply.js";
 
@@ -36,13 +36,28 @@ export function registerValueRoutes(app: FastifyInstance, { prisma }: ApiContext
         );
       }
 
-      const review = await tx.review.create({
-        data:
-          body.action === "approve"
-            ? { valueId: id, action: "approve" }
-            : { valueId: id, action: "correct", correctedValue: body.value, note: body.note ?? null },
+      // A correction that means the same as what was extracted is not a correction: it is stored
+      // as an approve (keeping its note), so the effective value is the original again. A gap has
+      // no extracted value, so anything typed into it is a correction.
+      const extracted = await tx.extractedValue.findUniqueOrThrow({
+        where: { id },
+        select: { fieldType: true, value: true },
       });
-      const reviewState = body.action === "approve" ? "approved" : "corrected";
+      const fieldType = fieldTypeSchema.parse(extracted.fieldType);
+      // A correction must pass the same format check as an LLM value (after trimming).
+      if (body.action === "correct") {
+        const problem = correctionError(fieldType, body.value);
+        if (problem) throw badRequest(problem);
+      }
+      const approves =
+        body.action === "approve" || (extracted.value !== null && sameValue(fieldType, body.value, extracted.value));
+
+      const review = await tx.review.create({
+        data: approves
+          ? { valueId: id, action: "approve", note: body.note ?? null }
+          : { valueId: id, action: "correct", correctedValue: body.action === "correct" ? body.value : null, note: body.note ?? null },
+      });
+      const reviewState = approves ? "approved" : "corrected";
       await tx.extractedValue.update({ where: { id }, data: { reviewState } });
       return { valueId: id, reviewState, review: toReviewDto(review) } as const;
     });

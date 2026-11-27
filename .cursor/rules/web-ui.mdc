@@ -1,0 +1,68 @@
+---
+description: Rules for the review UI in apps/web
+globs: apps/web/**
+alwaysApply: false
+---
+## Stack
+- React + Vite, React Router, TanStack Query, Tailwind CSS (via @tailwindcss/vite), shadcn/ui, lucide-react icons, and Motion (motion/react) only for layout animations of lists. No other UI or animation library.
+- shadcn components live in src/components/ui as generated code. Change them only through their props and variants, not by restyling from outside.
+- Use the cn() helper for conditional classes. No inline style attributes, no separate CSS files except the Tailwind entry and theme tokens.
+
+## Structure
+- src/api: typed fetch functions and TanStack Query hooks; components never call fetch directly. Responses are parsed with the zod DTOs from @lomi/core.
+- src/features/<feature>: page-level components (documents list, document review).
+- src/components: shared app components (StatusBadge, ValueCard, Spinner).
+- Query keys in one place (src/api/keys.ts).
+
+## Layout
+- Every page renders its content inside the shared PageContainer (via PageBody): full width with the same horizontal padding on small and medium screens, one max width centred only on large screens. No fixed or page-specific widths anywhere else; headers' content, list rows and value cards take the container's width.
+- There is no global app bar. Each page has only its own header, built with the shared PageHeader as a direct child of the layout's main, above the page body.
+- PageHeader is a full-width bar attached to the top of the viewport (sticky top-0): no top, left or right offset and no rounded corners. Its content sits in the same PageContainer as the page body. Semi-transparent page background with backdrop blur and a bottom border. No shadow at the top of the page; a soft shadow fades in (150-200 ms, motion-safe) once content scrolls under it, detected with an IntersectionObserver on a sentinel, never a scroll listener.
+- A message that changes in place (a hint swapped for an error under a form field) uses one fixed-height slot (`min-h-*` for its longest text, text clamped with `line-clamp-2`, `aria-live="polite"`); only the text inside changes, with a short motion-safe opacity crossfade, so the form never changes height. A static format hint stays on its own line outside the slot.
+- Collapsible blocks (the shared Expandable) carry their own spacing inside, as padding on an inner div, and are never spaced by the parent's `gap`, `space-y` or margins, which would stay until the block unmounts and make the end of the collapse jump. The column that holds one has no gap.
+- Both pages use the same two-column header (PageHeader takes breadcrumb, summary and actions). Left column: two rows of fixed height, row 1 (h-9) the breadcrumb, row 2 (h-7) a one-line summary. Right column: the action buttons, vertically centred across both rows (not aligned to row 1); on narrow screens they wrap under the left column without overlapping it. List page: "Documents" / "N documents need attention" | "Upload document". Document page: "Documents / title" / status, version switcher, counts ("1 gap · 2 to review · 3 of 6 reviewed", still the jump buttons) | "Delete" (secondary, trash icon) then "Upload new version" (same variant, size and icon style as "Upload document"). No "…" menus. Pages never add other rows.
+- Both headers share one title style (`headerTitle` in PageHeader: text-lg, leading-7, font-semibold) for "Documents", whether it is the list page's h1 or the breadcrumb link, and for the document title after the slash, so switching pages never moves the title.
+- Navigation back is a breadcrumb (nav aria-label "Breadcrumb", ordered list, aria-current="page" on the last item, which holds the page's h1), never a separate back link. A long last item truncates with an ellipsis and shows its full text in a tooltip.
+- Banners and notices live at the top of the page content, never in the header: nothing in the header may change its height. Loading and error states render the same header rows.
+- Rows and cards that can be scrolled to use the scrollBelowHeader class (the header height as scroll-margin-top).
+- Cards, rows and panels share one radius (rounded-xl), padding (p-4) and vertical spacing (gap-3 in lists, gap-4 between page sections).
+- Check every change at narrow widths: actions wrap, nothing overflows.
+
+## Every data view has four states
+- Loading: skeletons shaped like the real content on first load; never a blank page.
+- Empty: a short headline, one line of text and a primary action.
+- Error: what happened and what to do, with a Retry action.
+- Background refetch: no skeleton and no layout shift; the data just updates.
+
+## Motion
+- Short and calm: 150-200 ms, ease-out, opacity and transform only. Nothing bounces, nothing loops forever except an active-work indicator.
+- Spinner: lucide Loader2 with animate-spin, inside the button that started the action. The button keeps its width, sets aria-busy and ignores repeat clicks while pending.
+- Extracting status: a small pulsing dot next to the text "Extracting · attempt N".
+- Skeletons: animate-pulse blocks.
+- Value cards are motion elements with layout="position" and the value id as key: after a review a card slides to its new place and the others close the gap (220 ms, ease-out, no bounce). The app is wrapped in MotionConfig with reducedMotion="user". Only layout changes animate, so a background refetch with unchanged data animates nothing. Dialogs and toasts use the shadcn defaults.
+- Quote evidence: shown in a dialog opened only by clicking the card's quote block, which is one button (never by hover or focus, no side pane). The dialog uses the shadcn animation; the quote is scrolled into view with a background fade-in.
+- Anything that appears or disappears inside a card (the correction form, inline errors) uses the shared Expandable component: AnimatePresence with a motion.div that animates height 0 to auto with a fade (200 ms, ease-out, overflow hidden), instant under reduced motion. Cards keep their layout prop so the ones below slide along. Never toggle such parts with plain conditional rendering. Opening a form moves focus to its first field; closing it (Cancel or Esc) returns focus to the button that opened it.
+- Respect reduced motion: wrap every animation in motion-safe: so motion-reduce users get instant changes.
+
+## Colour and text
+- Light and dark mode both follow the system setting. Use theme tokens (bg-background, text-muted-foreground, ...) and the status tokens (attention, done, error with -soft, -line, -text, -edge suffixes) from the Tailwind entry; never hard-coded palette colours like amber-100.
+- Neutral base; colour only for meaning: red = gap or error, amber = needs review, green = done (approved, corrected, carried over). Informational notices stay neutral. Every status is also written as text, never colour alone.
+- Value cards show their state as a thin stripe on the left edge, drawn as an inner element so it follows the rounded corners, plus the state as text ("Gap", "Needs review", "Approved", "Carried over from v1").
+- One shared function decides the state colour for rows and cards (src/lib/status.ts, rendered by StateStripe): red = latest version failed or an unreviewed gap, amber = a value needs review, green = everything reviewed, neutral grey = queued or extracting. Document rows and the document page use it; never recompute colours in a component.
+- List rows say what needs attention ("1 gap · 2 to review", or "All reviewed") with a muted "3 of 6 reviewed"; while queued, extracting or failed they show only the status text. The approved / corrected / carried-over breakdown belongs to the document page.
+- Sentence case, short verb-first button labels ("Approve", "Upload new version"), errors say what happened and what to do.
+
+## Interaction
+- Pointer cursor is set once, in the base layer of src/index.css: `cursor: pointer` for button, [role="button"], a[href], select, summary, label[for], file inputs, options and menu items when not disabled (Radix triggers are buttons, so they are covered; a tooltip around plain text keeps the arrow); disabled controls (`:disabled`, `aria-disabled`, `data-disabled`) get `cursor: not-allowed`. Components never set cursors and never add `pointer-events-none` to disabled controls (it would hide the cursor).
+- Hover and focus styles of clickable cards come from the card (`group` on the card, `group-hover` and `group-has-[:focus-visible]` / `has-[:focus-visible]` on its parts: the focus-within look for keyboard focus only), never only from the link, so hovering or focusing a control inside the row keeps the row's look.
+- Rows that link to a page use a stretched link: the title link has `after:absolute after:inset-0` inside a `relative` card, and every other control in the row sits in a `relative z-10` container so it never navigates.
+- A quote block on a value card is a single `<button type="button">`: the quote in monospace on the left (long quotes wrap without pushing the label out) and the visible text "Show in document" (text-xs, font-medium, muted, vertically centred) on the right; no icon and no tooltip. The whole block is clickable, the accessible name is "Show in document:" plus the quote text, the background changes slightly on hover, the label turns text-primary on hover and focus, and the focus ring is visible. One tab stop. It opens the document dialog and focus returns to it on close.
+- The two header upload buttons ("Upload document", "Upload new version") share one fixed width (`w-50`, 200 px) with label and icon centred, and the same height and variant.
+- Every upload dialog uses the shared FilePicker (components/FilePicker.tsx): a dashed drop zone (a label, focusable, Enter or Space opens the picker, drag and drop with a highlighted border) over a visually hidden `<input type="file" accept="application/pdf">`; after a pick it shows the file name and size with a Change button; a non-PDF or a file over 10 MB shows an error under the box. The upload button stays disabled until a file is chosen. Never use the bare native file input.
+- Upload dialogs structure their text with DialogTitle ("Upload new version" / "Upload document") and DialogDescription: the document name on its own line (font-medium, truncated, full name in a tooltip), a muted "This will become v3", and a short muted description in two plain sentences.
+- Destructive actions (delete) ask first in a shadcn AlertDialog that names the item and says it cannot be undone. The confirm button is a PendingButton, not AlertDialogAction, so the dialog stays open until the request ends and a refusal (409) shows inline.
+
+## Accessibility
+- Semantic HTML, real buttons and labels, keyboard-usable dialogs and forms, visible focus rings.
+- Live status changes (extracting -> extracted, review saved) are announced through an aria-live region or the toast.
+- After a review, focus moves to the next card that still needs attention, or to the header counts when none is left.

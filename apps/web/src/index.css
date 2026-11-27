@@ -1,0 +1,136 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-attention-soft: var(--attention-soft);
+  --color-attention-line: var(--attention-line);
+  --color-attention-text: var(--attention-text);
+  --color-attention-edge: var(--attention-edge);
+  --color-done-soft: var(--done-soft);
+  --color-done-line: var(--done-line);
+  --color-done-text: var(--done-text);
+  --color-done-edge: var(--done-edge);
+  --color-error-soft: var(--error-soft);
+  --color-error-line: var(--error-line);
+  --color-error-text: var(--error-text);
+  --color-error-edge: var(--error-edge);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+:root {
+  color-scheme: light dark;
+  --radius: 0.625rem;
+  --background: oklch(0.985 0 0);
+  --foreground: oklch(0.205 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.205 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.205 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.45 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.922 0 0);
+  --ring: oklch(0.708 0 0);
+
+  /* Status colours carry meaning: attention = needs a human, done = reviewed, error = gap or failure. */
+  --attention-soft: oklch(0.962 0.059 95.617);
+  --attention-line: oklch(0.879 0.169 91.605);
+  --attention-text: oklch(0.414 0.112 45.904);
+  --attention-edge: oklch(0.828 0.189 84.429);
+  --done-soft: oklch(0.962 0.044 156.743);
+  --done-line: oklch(0.871 0.15 154.449);
+  --done-text: oklch(0.393 0.095 152.535);
+  --done-edge: oklch(0.723 0.219 149.579);
+  --error-soft: oklch(0.936 0.032 17.717);
+  --error-line: oklch(0.808 0.114 19.571);
+  --error-text: oklch(0.396 0.141 25.723);
+  --error-edge: oklch(0.637 0.237 25.331);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: oklch(0.145 0 0);
+    --foreground: oklch(0.985 0 0);
+    --card: oklch(0.205 0 0);
+    --card-foreground: oklch(0.985 0 0);
+    --popover: oklch(0.205 0 0);
+    --popover-foreground: oklch(0.985 0 0);
+    --primary: oklch(0.922 0 0);
+    --primary-foreground: oklch(0.205 0 0);
+    --secondary: oklch(0.269 0 0);
+    --secondary-foreground: oklch(0.985 0 0);
+    --muted: oklch(0.269 0 0);
+    --muted-foreground: oklch(0.708 0 0);
+    --accent: oklch(0.269 0 0);
+    --accent-foreground: oklch(0.985 0 0);
+    --destructive: oklch(0.704 0.191 22.216);
+    --border: oklch(1 0 0 / 14%);
+    --input: oklch(1 0 0 / 18%);
+    --ring: oklch(0.556 0 0);
+
+    --attention-soft: color-mix(in oklab, var(--attention-edge) 18%, transparent);
+    --attention-line: color-mix(in oklab, var(--attention-edge) 45%, transparent);
+    --attention-text: oklch(0.924 0.12 95.746);
+    --done-soft: color-mix(in oklab, var(--done-edge) 18%, transparent);
+    --done-line: color-mix(in oklab, var(--done-edge) 45%, transparent);
+    --done-text: oklch(0.925 0.084 155.995);
+    --error-soft: color-mix(in oklab, var(--error-edge) 18%, transparent);
+    --error-line: color-mix(in oklab, var(--error-edge) 45%, transparent);
+    --error-text: oklch(0.885 0.062 18.334);
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+
+  /* Tailwind v4 no longer sets a pointer on buttons. One rule for every interactive element, so
+     components never set cursors themselves. */
+  button:not(:disabled):not([aria-disabled="true"]),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="file"]:not(:disabled),
+  [role="option"]:not([data-disabled]) {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"],
+  [data-disabled] {
+    cursor: not-allowed;
+  }
+}

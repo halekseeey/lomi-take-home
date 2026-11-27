@@ -48,16 +48,16 @@ export const versionAcceptedSchema = z.object({
 /** The version that was created, re-queued, or matched by SHA-256 dedupe. */
 export type VersionAccepted = z.infer<typeof versionAcceptedSchema>;
 
-/** Body of `POST /values/:id/review`: approve as is, or correct with a value and optional note. */
+/** Body of `POST /values/:id/review`: approve (optional note), or correct with a value and optional note. */
 export const reviewRequestSchema = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("approve") }),
+  z.strictObject({ action: z.literal("approve"), note: z.string().trim().min(1).optional() }),
   z.strictObject({
     action: z.literal("correct"),
     value: z.string().trim().min(1),
     note: z.string().trim().min(1).optional(),
   }),
 ]);
-/** No unknown keys; a correction's value and note are trimmed and non-empty. */
+/** No unknown keys; a value and a note are trimmed and non-empty. The API stores a correction equal to the extracted value as an approve. */
 export type ReviewRequest = z.infer<typeof reviewRequestSchema>;
 
 /** One append-only review; `carriedFromReviewId` is set when copied from the previous version. */

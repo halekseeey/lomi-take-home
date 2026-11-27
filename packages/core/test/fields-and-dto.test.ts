@@ -35,6 +35,9 @@ describe("fields", () => {
 describe("DTOs", () => {
   it("accepts approve and correct review requests", () => {
     expect(reviewRequestSchema.parse({ action: "approve" })).toEqual({ action: "approve" });
+    expect(reviewRequestSchema.parse({ action: "approve", note: " checked " })).toEqual({ action: "approve", note: "checked" });
+    expect(reviewRequestSchema.safeParse({ action: "approve", note: "  " }).success).toBe(false);
+    expect(reviewRequestSchema.safeParse({ action: "approve", value: "x" }).success).toBe(false);
     expect(reviewRequestSchema.parse({ action: "correct", value: " 6126.45 ", note: "typo" })).toEqual({
       action: "correct",
       value: "6126.45",

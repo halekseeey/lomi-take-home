@@ -16,6 +16,8 @@ docker compose up --build
 
 This starts Postgres, Redis, a one-shot `migrate` service (migrations and seed), the API, the worker and the web app. The seed adds version 1 of the three sample documents, and the worker extracts them right away.
 
+`DELETE /documents/:id` (the Delete button in the UI) removes a document with all its versions, values, reviews and attempts. It answers 409 while a version is queued or extracting. The files in `fixtures/` are never modified, so a deleted sample document comes back as a fresh queued v1 the next time you run `docker compose up` (the seed recreates missing documents).
+
 | Service | URL |
 | --- | --- |
 | Web | http://localhost:8080 |
