@@ -44,7 +44,7 @@ lomi-take-home/
     db/            Prisma schema, migrations, client export, idempotent seed script.
     extraction/    PDF text parsing (unpdf) + LLM client (real Anthropic/OpenAI + fake provider for tests).
     queue/         Queue name, job payload type, enqueueExtraction() helper. Shared by api and worker.
-    test-utils/    Dev-only: repoRoot/repoPath for tests and scripts; later shared test DB and Redis helpers.
+    test-utils/    Dev-only: repoRoot/repoPath for tests and scripts; shared test DB (lomi_test) and Redis queue helpers.
                    A devDependency only. ESLint forbids importing it from any src/ file.
     tsconfig/      Shared tsconfig bases.
     eslint-config/ Shared ESLint flat config.
@@ -105,7 +105,8 @@ model DocumentVersion {
   pdf                 Bytes                     // small files; keeps Postgres the only store
   parsedText          String?                   // written once on first parse, never changed
   status              VersionStatus @default(queued)
-  attempts            Int           @default(0)
+  attempts            Int           @default(0) // every attempt ever claimed; never reset
+  attemptBase         Int           @default(0) // attempts at the last manual retry
   leaseUntil          DateTime?                 // set while extracting; expired = worker died
   lastError           String?
   comparedToVersionId String?                   // version used for carry-over, set on success
@@ -165,6 +166,7 @@ Key choices:
 - **`reviewState` is a denormalised cache**, written in the same transaction as the `Review` insert, so `/progress` is one `GROUP BY`.
 - **PDF bytes in Postgres** (`bytea`). Files are tiny and it removes a volume from the consistency story. At 10k documents, move to S3/GCS and keep the key in the row.
 - **Parsed text stored per version.** Evidence checks and highlighting for v1 still work after v2 exists, and a re-extraction never re-parses into different text.
+- **Attempt numbers are never reused.** `ExtractionAttempt` is unique per `(versionId, attempt)` and the attempt number is the version's `attempts` counter, so the counter only grows. A manual retry sets `attemptBase = attempts`; the limit of 3 counts `attempts - attemptBase`, and the history of earlier attempts stays intact.
 - **Foreign keys use `onDelete: Restrict`.** Versions, attempts, values and reviews are history; nothing disappears through a cascade. Each model also gets the Prisma relation fields for its foreign key (`document.versions`, `version.extractionAttempts`, `version.values`, `value.reviews`; `attempts` is taken by the counter column).
 
 ## Extraction pipeline: Redis vs Postgres
@@ -204,26 +206,30 @@ WHERE v.id = $1
     SELECT 1 FROM "DocumentVersion" p
     WHERE p."documentId" = v."documentId" AND p.version < v.version
       AND p.status IN ('queued', 'extracting'))
-RETURNING id, attempts;
+RETURNING id, attempts, "attemptBase";
 ```
 
 2. Keep a **heartbeat**: every 20 s extend `leaseUntil` by 60 s, but only `WHERE attempts = myAttempt`. A killed worker stops heartbeating, so recovery takes at most about 60 s.
 3. Parse the PDF if `parsedText` is null and save it. Later attempts reuse the stored text.
 4. Insert an `ExtractionAttempt` (`running`) with the exact prompt: `promptVersion`, `systemPrompt` and the user message in `prompt`. Call the LLM with a 45 s timeout and SDK retries off (our attempts counter owns retries). Store the raw response.
 5. Validate evidence and build values or gaps (next section).
-6. Load the latest `extracted` version before this one and compute carry-over.
-7. **Commit in one transaction**, fenced by the attempt number: insert all values, insert carried reviews, set `status = extracted`, `leaseUntil = null`, `comparedToVersionId`, mark the attempt `succeeded`. The status update is `WHERE id = $1 AND status = 'extracting' AND attempts = myAttempt`; if it updates 0 rows, a newer attempt owns the version, so roll back.
-8. After commit, enqueue the next `queued` version of the same document, if any.
+6. **Commit in one transaction**, fenced by the attempt number. The fenced status update runs first: `SET status = extracted, leaseUntil = null, comparedToVersionId WHERE id = $1 AND status = 'extracting' AND attempts = myAttempt`; if it updates 0 rows, a newer attempt owns the version, so roll back. Then, still inside the transaction:
+   1. Load the latest `extracted` version before this one, lock its values `FOR SHARE`, and load them with their latest reviews.
+   2. Compute carry-over.
+   3. Insert all values and the carried reviews, and mark the attempt `succeeded`.
 
-On any error: in one fenced transaction, mark the attempt `failed` with the message. If `attempts >= 3`, set the version `failed`; otherwise set it back to `queued` and re-enqueue with a delay of 5 s, 20 s.
+   The previous version stays reviewable while this one extracts. Loading it inside the commit, not before the LLM call, carries over reviews written during the call. The `FOR SHARE` lock closes the remaining window together with the review endpoint (see `POST /values/:id/review`): a review transaction that holds the value row commits first and is carried; one that comes later sees a newer extracted version and gets 409.
+7. After commit, enqueue the next `queued` version of the same document, if any.
+
+On any error: in one fenced transaction, mark the attempt `failed` with the message. If `attempts - attemptBase >= 3`, set the version `failed`; otherwise set it back to `queued` and re-enqueue with a delay of 5 s, then 20 s (counted from the last manual retry too).
 
 ### Reconciler (inside the worker)
 
 Runs once on boot, then every 15 s:
 
 - `queued` versions → `queue.add` with `jobId = versionId`. BullMQ ignores the add if that job already waits, so this is safe to repeat.
-- `extracting` with `leaseUntil < now()` and `attempts < 3` → re-enqueue. With `attempts >= 3` → `failed`, reason "worker lost during extraction".
-- `ExtractionAttempt` rows still `running` whose version lease has expired → `failed`, "worker lost".
+- `extracting` with `leaseUntil < now()` and `attempts - attemptBase < 3` → re-enqueue. With `attempts - attemptBase >= 3` → `failed`, reason "worker lost during extraction".
+- `ExtractionAttempt` rows still `running` whose version lease has expired, or whose version has no lease (it is no longer extracting, so the attempt was fenced out) → `failed`, "worker lost".
 
 ### What each failure does
 
@@ -235,9 +241,9 @@ Runs once on boot, then every 15 s:
 | Same job delivered twice, or a double-click on retry | Second claim matches 0 rows; unique `(versionId, field)` is the last line of defence. |
 | Slow worker wakes after its lease was taken | Fenced commit updates 0 rows and rolls back. |
 | LLM error, timeout or invalid JSON | Attempt `failed` with the error; up to 3 tries; then version `failed` and the UI shows a Retry button. |
-| Postgres down | API returns 503; job throws and BullMQ retries it; nothing important was in Redis. |
+| Postgres down | API returns 503; the job throws and is dropped (BullMQ attempts stay at 1); the version is still `queued`, or `extracting` with a lease that expires, so the reconciler re-enqueues it once Postgres is back. Nothing important was in Redis. |
 
-`POST /documents/:id/retry` sets the latest `failed` version to `queued`, resets `attempts` to 0 and enqueues it.
+`POST /documents/:id/retry` sets the latest `failed` version to `queued`, `lastError = null` and `attemptBase = attempts`, and enqueues it. `attempts` is never reset, so the next attempt number (4, 7, ...) is new and the earlier attempts stay in the history.
 
 ## Evidence, gaps and carry-over
 
@@ -322,12 +328,12 @@ Five required, four added because the UI and the graders need them. All request 
 | `POST /documents` | multipart `type` + `file` (+ optional `title`) | 202. Rejects non-PDF and files over 10 MB with 400. |
 | `POST /documents/:id/versions` | multipart `file` | 202. Creates version N+1 as `queued`; it waits if N is still in flight. |
 | `GET /documents/:id` | latest version: number, status, attempts, lastError, values with effective value, evidence, gap reason, carry, previous value + previous review | `?version=N` returns an older version with its own values and reviews. |
-| `POST /values/:id/review` | `{ action: 'approve' }` or `{ action: 'correct', value, note? }` | Appends a `Review`, updates `reviewState` in the same transaction. 409 if the value's version is not the latest. |
+| `POST /values/:id/review` | `{ action: 'approve' }` or `{ action: 'correct', value, note? }` | Appends a `Review`, updates `reviewState` in the same transaction. 409 if the value's version is not the latest *extracted* version of its document, so v1 stays reviewable while v2 is `queued` or `extracting`. The transaction first locks the value row (`SELECT ... FOR UPDATE`) and then checks "latest extracted", so it cannot interleave with a worker's carry-over (see "Worker job", step 6). |
 | `GET /documents/:id/progress` | `{ pending, approved, corrected, carriedOver, gaps }` for the latest extracted version | One `GROUP BY reviewState`. |
 | `GET /documents` *(added)* | list with status, latest version, progress | Feeds the list page. |
 | `GET /documents/:id/versions` *(added)* | version list with status | Feeds the version switcher. |
 | `GET /documents/:id/versions/:n/text` *(added)* | parsed text of version N | Source pane and highlighting. |
-| `POST /documents/:id/retry` *(added)* | re-queue a `failed` latest version | 409 unless `failed`. |
+| `POST /documents/:id/retry` *(added)* | re-queue a `failed` latest version: `status = queued`, `lastError = null`, `attemptBase = attempts` | 409 unless `failed`. Attempt numbers keep growing. |
 
 Response shapes (`packages/core/src/dto.ts`; timestamps are ISO 8601 strings):
 
@@ -373,7 +379,7 @@ Two pages, polling with TanStack Query.
 | New version while previous is extracting | **Queue per document**: accept with 202, v(N+1) waits as `queued` until vN finishes, then runs and compares against vN | Every version gets extracted and stays queryable; carry-over chain is never skipped; no cancellation races | Reject (409): bad UX, client has to retry. Supersede: saves one LLM call but needs cancellation and leaves a hole in history |
 | What "unchanged" means | Same normalised value and the previous quote still appears in the new text | Independent of offsets and of how the LLM phrased its quote | Exact quote equality: flaky across LLM runs. Text diff by line: breaks when lines reflow |
 | Store parsed text or re-parse | Store once per version | Evidence for vN stays checkable after vN+1; a parser upgrade cannot silently change history | Re-parse on demand |
-| Who retries | Postgres-driven attempts counter, max 3, then `failed` + manual retry | Attempt count survives `FLUSHALL`; BullMQ retry state does not | BullMQ `attempts` option |
+| Who retries | Postgres-driven attempts counter, max 3 since the last manual retry (`attempts - attemptBase`), then `failed` + manual retry | Attempt count survives `FLUSHALL`; BullMQ retry state does not. Never resetting the counter keeps attempt numbers unique | BullMQ `attempts` option; resetting `attempts` to 0 on retry (collides with earlier attempt rows) |
 | PDF storage | `bytea` in Postgres | One store to keep consistent; files are small | Docker volume (second source of truth), S3 (later) |
 | Live updates | Polling, 2 s while busy, 15 s idle | Stateless, survives restarts | SSE / websockets |
 | Upload dedupe | Same SHA-256 as the latest version → return the existing version, 200 | An "impatient user" double upload creates nothing new | Always create a version |
@@ -389,7 +395,7 @@ Every step leaves a runnable, committed state. After step 8 there is a complete 
 - [x] **2. Database.** Prisma schema, first migration, idempotent seed from `fixtures/documents.json` (v1 only), `migrate` one-shot service in compose.
 - [x] **3. Core logic + tests.** `normalize`, `validateItem`, `diffAgainstPrevious`, typed field config (test-checked against `expected-fields.json`), zod DTOs. Unit tests on real fixture text, including the 2-changed-fields test. This is the most important test file.
 - [x] **4. Extraction package.** PDF text with `unpdf`, prompt builder, Anthropic client with a structured-output JSON schema, `FakeLlm`. One manual run on each fixture; read the raw responses.
-- [ ] **5. Queue + worker.** Claim, heartbeat, fenced commit, failure path, reconciler. Integration tests against real Postgres + Redis.
+- [x] **5. Queue + worker.** Claim, heartbeat, fenced commit, failure path, reconciler. Integration tests against real Postgres + Redis.
 - [ ] **6. API.** Fastify routes, multipart upload, review transaction, progress, retry, versions, text. Integration tests.
 - [ ] **7. Compose end to end.** Dockerfiles for api, worker, web; `docker compose up` from clean starts, migrates, seeds, extracts.
 - [ ] **8. Chaos checks.** Run the manual checklist below; fix what breaks.

@@ -39,7 +39,7 @@ export interface AnthropicLlmOptions {
  * constrained to a schema that lists the expected fields.
  */
 export class AnthropicLlm implements LlmClient {
-  private readonly model: string;
+  readonly model: string;
   private readonly client: AnthropicMessagesClient;
 
   constructor({ model, apiKey, client }: AnthropicLlmOptions) {

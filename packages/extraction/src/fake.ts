@@ -31,6 +31,7 @@ export interface FakeLlmOptions {
  * feed fabricated evidence to validateItem), and never touches the network.
  */
 export class FakeLlm implements LlmClient {
+  readonly model = FAKE_MODEL;
   outputs: Readonly<Record<string, FakeOutput>>;
   error: Error | undefined;
   delayMs: number;

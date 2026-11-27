@@ -28,5 +28,7 @@ export interface LlmResult {
  * LlmError subclass.
  */
 export interface LlmClient {
+  /** Configured model, known before a call; the attempt row is created with it. */
+  readonly model: string;
   extract(input: LlmInput): Promise<LlmResult>;
 }

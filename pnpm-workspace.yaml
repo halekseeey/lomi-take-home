@@ -23,6 +23,10 @@ catalog:
   "@types/react-dom": ^19.3.0
   # Schemas for the format checks and DTOs in packages/core, shared by api and web.
   zod: ^4.6.7
+  # Redis job queue from PLAN.md; the queue package and the worker must share one version.
+  bullmq: ^6.7.10
+  # BullMQ 6 makes its Redis driver an optional peer; every package that uses bullmq needs it.
+  ioredis: ^6.1.0
 
 # pnpm 10 blocks dependency build scripts by default. Allow only these.
 # prisma, @prisma/client and @prisma/engines fetch the Prisma engines on install (packages/db).

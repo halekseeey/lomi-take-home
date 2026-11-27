@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Dev-only helpers for tests and scripts: repo paths. Never imported from src/.",
+  "description": "Dev-only helpers for tests and scripts: repo paths, the test database and test queues. Never imported from src/.",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "exports": {
@@ -31,8 +31,12 @@
     "@lomi/eslint-config": "workspace:*",
     "@lomi/tsconfig": "workspace:*",
     "@types/node": "catalog:",
+    "@types/pg": "^8.23.1",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "pg": "^8.23.1"
   }
 }

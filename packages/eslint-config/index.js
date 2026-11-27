@@ -26,6 +26,15 @@ export const noTestUtilsPattern = {
   message: "@lomi/test-utils is dev-only; import it from tests and scripts, never from src/.",
 };
 
+/**
+ * Keeps the assignment's fixtures/ out of production code, so deployable images never need
+ * the folder. Matches any import path with a "fixtures" segment, relative or "#fixtures/*".
+ */
+export const noFixturesPattern = {
+  regex: "(^|[/#])fixtures(/|$)",
+  message: "Production code never imports from fixtures/; only tests, scripts and the seed read it.",
+};
+
 const sourceFiles = "{ts,tsx,js,mjs,mts}";
 
 /** Base flat config for Node packages and apps. */

@@ -16,8 +16,7 @@
     "#src/*": {
       "development": "./src/*",
       "default": "./dist/*"
-    },
-    "#test/*": "./test/*"
+    }
   },
   "files": [
     "dist"

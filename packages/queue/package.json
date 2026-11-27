@@ -29,10 +29,15 @@
   },
   "devDependencies": {
     "@lomi/eslint-config": "workspace:*",
+    "@lomi/test-utils": "workspace:*",
     "@lomi/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
+  },
+  "dependencies": {
+    "bullmq": "catalog:",
+    "ioredis": "catalog:"
   }
 }

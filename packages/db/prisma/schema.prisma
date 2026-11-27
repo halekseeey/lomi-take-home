@@ -64,7 +64,8 @@ model DocumentVersion {
   pdf                 Bytes // small files; keeps Postgres the only store
   parsedText          String? // written once on first parse, never changed
   status              VersionStatus @default(queued)
-  attempts            Int           @default(0)
+  attempts            Int           @default(0) // every attempt ever claimed; never reset, so attempt numbers stay unique
+  attemptBase         Int           @default(0) // attempts at the last manual retry; the limit counts attempts - attemptBase
   leaseUntil          DateTime? // set while extracting; expired = worker died
   lastError           String?
   comparedToVersionId String? // version used for carry-over, set on success
