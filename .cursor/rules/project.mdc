@@ -11,3 +11,4 @@ alwaysApply: true
 - Do not invent fields, endpoints or statuses that are not in PLAN.md.
 - Tests: Vitest. Integration tests use Postgres and Redis from docker compose, database `lomi_test`.
 - Always respond in English, even if I write in another language. Code comments, commit messages and docs are in English too.
+- Never open, read or print .env or any file with secrets. Use .env.example to learn variable names.

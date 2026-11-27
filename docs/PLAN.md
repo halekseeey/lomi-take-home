@@ -65,11 +65,11 @@ Why this split:
 
 | Task | dependsOn | Notes |
 | --- | --- | --- |
-| `db:generate` | none | `prisma generate` in `packages/db`; re-runs only when `schema.prisma` changes |
+| `db:generate` | none | `prisma generate` in `packages/db`; inputs `schema.prisma` + `prisma.config.ts`, outputs `src/generated/**` (gitignored) |
 | `build` | `^build`, `db:generate` | outputs `dist/**` |
-| `typecheck` | `^build` | `tsc --noEmit` |
+| `typecheck` | `^build`, `db:generate` | `tsc --noEmit`; `db` needs its own generated client |
 | `lint` | none | ESLint per package |
-| `test` | `^build` | Vitest; unit in `core`, integration in `worker` and `api` |
+| `test` | `^build`, `db:generate` | Vitest; unit in `core`, integration in `db`, `worker` and `api` (Postgres `lomi_test`) |
 | `dev` | `^build` | `persistent: true`, `cache: false` |
 
 ## Data model

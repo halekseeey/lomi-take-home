@@ -1,9 +1,9 @@
 {
   "extends": "@lomi/tsconfig/node.json",
-  "compilerOptions": {
-    "rootDir": "src"
-  },
   "include": [
-    "src"
+    "src",
+    "test",
+    "prisma.config.ts",
+    "vitest.config.ts"
   ]
 }

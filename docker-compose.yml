@@ -9,6 +9,8 @@ services:
       - "5432:5432"
     volumes:
       - postgres-data:/var/lib/postgresql/data
+      # Creates the lomi_test database on first init of an empty data directory.
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U lomi -d lomi"]
       interval: 5s
@@ -24,6 +26,34 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  # One-shot: apply migrations, then seed version 1 of the fixture documents. Both steps are
+  # idempotent. Placeholder until step 7 builds images: it installs from a clean copy of the
+  # repo so the host node_modules are never touched.
+  migrate:
+    image: node:24
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://lomi:lomi@postgres:5432/lomi
+      FIXTURES_DIR: /app/fixtures
+    volumes:
+      - .:/src:ro
+    restart: "no"
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        mkdir /app
+        tar -C /src --exclude=node_modules --exclude=.git --exclude=.pnpm-store --exclude=.turbo --exclude=dist --exclude=.env -cf - . | tar -C /app -xf -
+        cd /app
+        corepack enable
+        pnpm install --frozen-lockfile --filter @lomi/db...
+        pnpm --filter @lomi/db db:generate
+        pnpm --filter @lomi/db db:migrate:deploy
+        pnpm --filter @lomi/db db:seed
 
 volumes:
   postgres-data:

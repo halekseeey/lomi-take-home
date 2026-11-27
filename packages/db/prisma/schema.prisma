@@ -1,0 +1,132 @@
+// Source of truth: docs/PLAN.md, section "Data model".
+// Relations (with onDelete: Restrict) are the only addition to the plan's models.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum DocumentType {
+  invoice
+  lease
+  market_report
+}
+
+enum VersionStatus {
+  queued
+  extracting
+  extracted
+  failed
+}
+
+enum ReviewState {
+  pending
+  approved
+  corrected
+  carried_over
+}
+
+enum CarryKind {
+  first
+  unchanged
+  changed
+}
+
+enum ReviewAction {
+  approve
+  correct
+}
+
+enum AttemptOutcome {
+  running
+  succeeded
+  failed
+}
+
+model Document {
+  id        String            @id // "doc-invoice-001" for seeds, cuid for uploads
+  type      DocumentType
+  title     String
+  createdAt DateTime          @default(now())
+  versions  DocumentVersion[]
+}
+
+model DocumentVersion {
+  id                  String        @id @default(cuid())
+  documentId          String
+  version             Int // 1, 2, 3 per document
+  fileName            String
+  fileSha256          String
+  pdf                 Bytes // small files; keeps Postgres the only store
+  parsedText          String? // written once on first parse, never changed
+  status              VersionStatus @default(queued)
+  attempts            Int           @default(0)
+  leaseUntil          DateTime? // set while extracting; expired = worker died
+  lastError           String?
+  comparedToVersionId String? // version used for carry-over, set on success
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+
+  document           Document            @relation(fields: [documentId], references: [id], onDelete: Restrict)
+  extractionAttempts ExtractionAttempt[] // "attempts" is taken by the counter column
+  values             ExtractedValue[]
+
+  @@unique([documentId, version])
+  @@index([status, leaseUntil])
+}
+
+model ExtractionAttempt {
+  // debuggability: prompt + raw LLM response per run
+  id          String         @id @default(cuid())
+  versionId   String
+  attempt     Int
+  model       String
+  prompt      String
+  rawResponse Json?
+  outcome     AttemptOutcome @default(running)
+  error       String?
+  startedAt   DateTime       @default(now())
+  finishedAt  DateTime?
+
+  version DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+
+  @@unique([versionId, attempt])
+}
+
+model ExtractedValue {
+  id              String      @id @default(cuid())
+  versionId       String
+  field           String // "total_amount"
+  fieldType       String // "money" | "date" | ...
+  value           String? // normalised LLM output; null = gap
+  evidence        String? // verbatim quote, already validated
+  gapReason       String?
+  carry           CarryKind // relation to the previous version
+  previousValueId String? // same field in comparedToVersion
+  reviewState     ReviewState @default(pending) // cache of the latest review, for fast counts
+  createdAt       DateTime    @default(now())
+
+  version DocumentVersion @relation(fields: [versionId], references: [id], onDelete: Restrict)
+  reviews Review[]
+
+  @@unique([versionId, field]) // the idempotency guarantee
+}
+
+model Review {
+  // append-only history
+  id                  String       @id @default(cuid())
+  valueId             String
+  action              ReviewAction
+  correctedValue      String?
+  note                String?
+  carriedFromReviewId String? // set when copied from the previous version
+  createdAt           DateTime     @default(now())
+
+  value ExtractedValue @relation(fields: [valueId], references: [id], onDelete: Restrict)
+
+  @@index([valueId, createdAt])
+}
