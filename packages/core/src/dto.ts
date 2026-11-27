@@ -135,7 +135,11 @@ export const documentDetailSchema = z.object({
 /** A document with one version and its values. */
 export type DocumentDetail = z.infer<typeof documentDetailSchema>;
 
-/** Response of `GET /documents/:id/progress`, for the latest extracted version. */
+/**
+ * Response of `GET /documents/:id/progress`, for the latest extracted version. The counts do not
+ * overlap and add up to the number of values: `gaps` are gaps nobody has reviewed yet, `pending`
+ * are unreviewed values, and a gap that was approved, corrected or carried over counts there.
+ */
 export const progressSchema = z.object({
   pending: countSchema,
   approved: countSchema,
@@ -172,7 +176,7 @@ export const versionTextSchema = z.object({ version: versionNumberSchema, text: 
 /** Parsed text of one version. */
 export type VersionText = z.infer<typeof versionTextSchema>;
 
-/** Body of every 4xx/5xx response. */
-export const errorResponseSchema = z.object({ error: z.string() });
-/** `{ error }` with a readable message. */
+/** Body of every 4xx/5xx response: a stable machine-readable code and a readable message. */
+export const errorResponseSchema = z.object({ error: z.string(), message: z.string() });
+/** `{ error, message }`; `error` is a snake_case code such as "not_found". */
 export type ErrorResponse = z.infer<typeof errorResponseSchema>;

@@ -89,7 +89,7 @@ enum ReviewAction   { approve correct }
 enum AttemptOutcome { running succeeded failed }
 
 model Document {
-  id        String       @id              // "doc-invoice-001" for seeds, cuid for uploads
+  id        String       @id              // "doc-invoice-001" for seeds, uuid for uploads
   type      DocumentType
   title     String
   createdAt DateTime     @default(now())
@@ -325,11 +325,11 @@ Five required, four added because the UI and the graders need them. All request 
 
 | Method + path | Does | Notes |
 | --- | --- | --- |
-| `POST /documents` | multipart `type` + `file` (+ optional `title`) | 202. Rejects non-PDF and files over 10 MB with 400. |
+| `POST /documents` | multipart `type` + `file` (+ optional `title`) | 202. Rejects non-PDF (mime type and `%PDF-` magic bytes) with 400 and files over 10 MB with 413. |
 | `POST /documents/:id/versions` | multipart `file` | 202. Creates version N+1 as `queued`; it waits if N is still in flight. |
 | `GET /documents/:id` | latest version: number, status, attempts, lastError, values with effective value, evidence, gap reason, carry, previous value + previous review | `?version=N` returns an older version with its own values and reviews. |
 | `POST /values/:id/review` | `{ action: 'approve' }` or `{ action: 'correct', value, note? }` | Appends a `Review`, updates `reviewState` in the same transaction. 409 if the value's version is not the latest *extracted* version of its document, so v1 stays reviewable while v2 is `queued` or `extracting`. The transaction first locks the value row (`SELECT ... FOR UPDATE`) and then checks "latest extracted", so it cannot interleave with a worker's carry-over (see "Worker job", step 6). |
-| `GET /documents/:id/progress` | `{ pending, approved, corrected, carriedOver, gaps }` for the latest extracted version | One `GROUP BY reviewState`. |
+| `GET /documents/:id/progress` | `{ pending, approved, corrected, carriedOver, gaps }` for the latest extracted version | One `GROUP BY reviewState, value IS NULL`. The counts do not overlap: `gaps` are unreviewed gaps, `pending` unreviewed values; reviewed or carried gaps count under their review state. All zeros until a version is extracted. |
 | `GET /documents` *(added)* | list with status, latest version, progress | Feeds the list page. |
 | `GET /documents/:id/versions` *(added)* | version list with status | Feeds the version switcher. |
 | `GET /documents/:id/versions/:n/text` *(added)* | parsed text of version N | Source pane and highlighting. |
@@ -348,7 +348,7 @@ Response shapes (`packages/core/src/dto.ts`; timestamps are ISO 8601 strings):
 - **`GET /documents`:** `{ documents: [{ id, type, title, latestVersion, progress }] }`. `progress` is null until a version is extracted.
 - **`GET /documents/:id/versions`:** `{ versions: [summary] }`.
 - **`GET /documents/:id/versions/:n/text`:** `{ version, text }`. `text` is null until the version is parsed.
-- **Every 4xx/5xx:** `{ error }`.
+- **Every 4xx/5xx:** `{ error, message }`: `error` is a snake_case code (`validation_error`, `not_found`, `conflict`, `payload_too_large`, `service_unavailable`), `message` is readable.
 
 A gap can be reviewed too: approve means "confirmed missing", correct means "I found it", with the value typed in.
 
@@ -396,7 +396,7 @@ Every step leaves a runnable, committed state. After step 8 there is a complete 
 - [x] **3. Core logic + tests.** `normalize`, `validateItem`, `diffAgainstPrevious`, typed field config (test-checked against `expected-fields.json`), zod DTOs. Unit tests on real fixture text, including the 2-changed-fields test. This is the most important test file.
 - [x] **4. Extraction package.** PDF text with `unpdf`, prompt builder, Anthropic client with a structured-output JSON schema, `FakeLlm`. One manual run on each fixture; read the raw responses.
 - [x] **5. Queue + worker.** Claim, heartbeat, fenced commit, failure path, reconciler. Integration tests against real Postgres + Redis.
-- [ ] **6. API.** Fastify routes, multipart upload, review transaction, progress, retry, versions, text. Integration tests.
+- [x] **6. API.** Fastify routes, multipart upload, review transaction, progress, retry, versions, text. Integration tests.
 - [ ] **7. Compose end to end.** Dockerfiles for api, worker, web; `docker compose up` from clean starts, migrates, seeds, extracts.
 - [ ] **8. Chaos checks.** Run the manual checklist below; fix what breaks.
 - [ ] **9. Review UI.** List page, detail page, review actions, version switcher, highlight.

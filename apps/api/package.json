@@ -11,17 +11,29 @@
     }
   },
   "scripts": {
-    "dev": "tsx watch --conditions=development src/index.ts",
+    "dev": "tsx watch --conditions=development --env-file-if-exists=../../.env src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@lomi/eslint-config": "workspace:*",
+    "@lomi/test-utils": "workspace:*",
     "@lomi/tsconfig": "workspace:*",
     "@types/node": "catalog:",
     "eslint": "catalog:",
     "tsx": "catalog:",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  },
+  "dependencies": {
+    "@fastify/cors": "^11.4.3",
+    "@fastify/multipart": "^10.1.9",
+    "@lomi/core": "workspace:*",
+    "@lomi/db": "workspace:*",
+    "@lomi/queue": "workspace:*",
+    "fastify": "^5.12.8",
+    "zod": "catalog:"
   }
 }

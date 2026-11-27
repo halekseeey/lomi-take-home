@@ -48,7 +48,7 @@ enum AttemptOutcome {
 }
 
 model Document {
-  id        String            @id // "doc-invoice-001" for seeds, cuid for uploads
+  id        String            @id // "doc-invoice-001" for seeds, uuid for uploads
   type      DocumentType
   title     String
   createdAt DateTime          @default(now())
