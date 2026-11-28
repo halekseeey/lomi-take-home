@@ -421,7 +421,7 @@ Every step leaves a runnable, committed state. After step 8 there is a complete 
 - [x] **7. Compose end to end.** Dockerfiles for api, worker, web; `docker compose up` from clean starts, migrates, seeds, extracts.
 - [x] **8. Chaos checks.** Run the manual checklist below; fix what breaks.
 - [x] **9. Review UI.** List page, detail page, review actions, version switcher, highlight.
-- [ ] **10. README.** Written from this plan: how to run, layout, schema, Redis/Postgres consistency, decisions, cuts, 10k documents.
+- [x] **10. README.** Written from this plan: how to run, layout, schema, Redis/Postgres consistency, decisions, cuts, 10k documents.
 
 **Cut list, in order, if behind:** live deploy → quote highlighting (show the quote only) → `?version=N` view in the UI (keep the API) → value-grounding check → upload SHA dedupe → heartbeat (keep a longer lease of 3 min). Never cut: claim + fenced commit, reconciler, evidence check, carry-over tests. Every cut goes into the README's "What I cut" section.
 
